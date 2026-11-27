@@ -145,7 +145,7 @@ def test_two_managers_same_config_distinct_ports(
 ):
     # Two managers stand in for two processes/kernels. Same user + same config
     # must NOT collide: the second lands on a different env_id/port because the
-    # first already holds its port (free_env_id's port probe). This is the sole
+    # first holds the slot claim and, once up, its port. This is the sole
     # cross-process safety mechanism now that cross-process adoption is gone.
     mgr_a = _mgr(docker_backend, "pytest-xproc", max_envs=4)
     mgr_b = _mgr(docker_backend, "pytest-xproc", max_envs=4)  # same user on purpose

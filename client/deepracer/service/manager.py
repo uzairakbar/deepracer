@@ -7,7 +7,7 @@ import threading
 from loguru import logger
 
 from deepracer.service.identity import (
-    current_user, free_env_id, fingerprint,
+    Identity, current_user, free_env_id, fingerprint, claim_slot, release_slot,
 )
 from deepracer.service.spec import SimSpec, DEFAULT_IMAGE
 from deepracer.service.backends import SimBackend, SimHandle, detect_backend
@@ -71,7 +71,8 @@ class SimulationManager:
     exists, else starts fresh. release() stops+removes by default, or returns the
     container to the idle pool for same-process reuse when keep_warm=True. Warm
     containers do not survive process exit and are never shared across processes;
-    concurrent processes stay isolated via free_env_id's port probe.'''
+    concurrent processes stay isolated by claiming their slot (claim_slot) on top
+    of free_env_id's port probe.'''
 
     _instance: 'SimulationManager | None'=None
     _instance_lock = threading.Lock()
@@ -89,6 +90,7 @@ class SimulationManager:
         self.ready_timeout = ready_timeout
         self._live: dict[str, SimHandle]={}                 # name -> busy handle we own
         self._idle: dict[str, list[SimHandle]]={}           # fingerprint -> idle handles
+        self._claims: dict[int, int]={}                     # env_id -> slot claim
         self._lock = threading.RLock()
         atexit.register(self.shutdown_all)
         self._warn_existing()
@@ -125,6 +127,30 @@ class SimulationManager:
             ids |= {h.env_id for h in handles}
         return ids
 
+    def _free_identity(self) -> Identity:
+        '''A free slot that this process now holds the claim on.'''
+        taken = self._taken_env_ids()
+        while True:
+            identity = free_env_id(self.user, self.max_envs, taken)
+            claim = claim_slot(identity)
+            if claim is not None:
+                self._claims[identity.env_id] = claim
+                return identity
+            taken.add(identity.env_id)      # another process is starting there
+
+    def _unclaim(self, env_id: int) -> None:
+        with self._lock:
+            claim = self._claims.pop(env_id, None)
+        if claim is not None:
+            release_slot(claim)
+
+    def _stop(self, handle: SimHandle) -> None:
+        '''Stop a simulator and give its slot back.'''
+        try:
+            self.backend.stop(handle)
+        finally:
+            self._unclaim(handle.env_id)
+
     def _take_idle(self, fp: str) -> SimHandle | None:
         '''Pop a live warm container for this fingerprint from this process's
         in-process idle pool, dropping any that have died. Warm reuse is
@@ -143,13 +169,13 @@ class SimulationManager:
                 self._live[handle.name] = handle
                 logger.info(f'[warm] re-attached {handle.name} (fp {fp})')
                 return handle
-            self.backend.stop(handle)      # dead or won't re-serve; reap
+            self._stop(handle)             # dead or won't re-serve; reap
         return None
 
     def _reap_one_idle(self) -> bool:
         for fp, handles in self._idle.items():
             if handles:
-                self.backend.stop(handles.pop())
+                self._stop(handles.pop())
                 return True
         return False
 
@@ -187,7 +213,7 @@ class SimulationManager:
         with self._lock:
             self._live.pop(handle.name, None)
         try:
-            self.backend.stop(handle)
+            self._stop(handle)
         except Exception:
             pass
 
@@ -209,17 +235,21 @@ class SimulationManager:
             if warm is not None:
                 return warm
             try:
-                identity = free_env_id(self.user, self.max_envs, self._taken_env_ids())
+                identity = self._free_identity()
             except RuntimeError:
                 if not self._reap_one_idle():
                     raise
-                identity = free_env_id(self.user, self.max_envs, self._taken_env_ids())
+                identity = self._free_identity()
             spec = SimSpec(
                 identity=identity, agent_config=agent_config, track_config=track_config,
                 image=image, cpus=cpus, memory=memory, evaluation=evaluation,
                 world_name=world_name,
             )
-            handle = self.backend.start(spec)
+            try:
+                handle = self.backend.start(spec)
+            except BaseException:
+                self._unclaim(identity.env_id)
+                raise
             self._live[handle.name] = handle
         self._wait_ready(handle)
         return handle
@@ -238,7 +268,7 @@ class SimulationManager:
                 logger.info(f'[warm] kept {handle.name} warm+paused (fp {handle.fingerprint})')
                 return
         try:
-            self.backend.stop(handle)
+            self._stop(handle)
         except Exception:
             pass
 
@@ -254,6 +284,6 @@ class SimulationManager:
             self._live.clear()
         for handle in handles:
             try:
-                self.backend.stop(handle)
+                self._stop(handle)
             except Exception:
                 pass

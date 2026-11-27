@@ -1,7 +1,9 @@
+import os
 import json
 import socket
 import hashlib
 import getpass
+import tempfile
 from collections.abc import Collection
 from dataclasses import dataclass
 
@@ -83,6 +85,38 @@ def port_is_free(port: int, host: str='127.0.0.1') -> bool:
             return True
         except OSError:
             return False
+
+
+def claim_slot(identity: Identity) -> int | None:
+    '''Take the cross-process claim on an identity's slot: a file descriptor to
+    hand to release_slot() later, or None if another process holds the slot.
+
+    The port probe only sees a simulator once it has bound its port, which is
+    many seconds after its launch began. Without a claim, a second process
+    starting in that window picks the same slot and tears the first one down.
+    The claim is an OS file lock, so it also vanishes with a killed process.
+    '''
+    path = os.path.join(tempfile.gettempdir(), f'deepracer_{identity.gz_partition}.lock')
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        if os.name == 'nt':
+            import msvcrt
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        return None
+    return fd
+
+
+def release_slot(claim: int) -> None:
+    '''Give a claimed slot back (closing the descriptor drops the lock).'''
+    try:
+        os.close(claim)
+    except OSError:
+        pass
 
 
 def free_env_id(
