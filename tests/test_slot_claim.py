@@ -29,8 +29,12 @@ class BootingBackend(SimBackend):
         assert name not in self.running, "slot handed out twice"
         self.running.add(name)
         return SimHandle(
-            id=name, name=name, port=spec.identity.port, backend=self.name,
-            fingerprint=spec.fingerprint, env_id=spec.identity.env_id,
+            id=name,
+            name=name,
+            port=spec.identity.port,
+            backend=self.name,
+            fingerprint=spec.fingerprint,
+            env_id=spec.identity.env_id,
         )
 
     def stop(self, handle: SimHandle) -> None:

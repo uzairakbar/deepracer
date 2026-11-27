@@ -1,4 +1,5 @@
 import os
+import sys
 import json
 import socket
 import hashlib
@@ -103,7 +104,7 @@ def claim_slot(identity: Identity) -> int | None:
         # No writable temp dir: nothing to lock, so rely on the port probe alone.
         return os.open(os.devnull, os.O_RDONLY)
     try:
-        if os.name == 'nt':
+        if sys.platform == 'win32':
             import msvcrt
             msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
         else:
