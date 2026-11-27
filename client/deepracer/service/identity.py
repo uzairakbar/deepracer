@@ -61,7 +61,9 @@ def make_identity(user: str, env_id: int) -> Identity:
         env_id=env_id,
         name=f'deepracer-{user}-{env_id}',
         port=string_to_port(seed),
-        ros_domain_id=1 + (_sha_int(f'ROS_{seed}') % ROS_DOMAIN_SPAN),
+        # Hash the user only and offset by env_id: hashing the full seed lets two
+        # env_ids of one user land on the same domain, and their sims cross-talk.
+        ros_domain_id=1 + ((_sha_int(f'ROS_{user}') + env_id) % ROS_DOMAIN_SPAN),
         gz_partition=seed,
         display=f':{DISPLAY_BASE + env_id}',
         overlay=f'/tmp/deepracer_{seed}',

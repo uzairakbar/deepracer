@@ -36,6 +36,15 @@ def test_distinct_env_ids_get_distinct_ports_and_displays():
     assert len({i.overlay for i in ids}) == 4
 
 
+def test_distinct_env_ids_get_distinct_ros_domains():
+    # sims of one user share the host network under Apptainer: a shared ROS
+    # domain there means cross-talk, so no two env_ids may ever collide.
+    for user in ("alice", "bob", "uakbar3"):
+        domains = [make_identity(user, i).ros_domain_id for i in range(64)]
+        assert len(set(domains)) == len(domains)
+        assert all(1 <= d <= 101 for d in domains)
+
+
 def test_different_users_separate_ports():
     assert make_identity("alice", 0).port != make_identity("bob", 0).port
 
