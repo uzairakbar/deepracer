@@ -97,7 +97,11 @@ def claim_slot(identity: Identity) -> int | None:
     The claim is an OS file lock, so it also vanishes with a killed process.
     '''
     path = os.path.join(tempfile.gettempdir(), f'deepracer_{identity.gz_partition}.lock')
-    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    except OSError:
+        # No writable temp dir: nothing to lock, so rely on the port probe alone.
+        return os.open(os.devnull, os.O_RDONLY)
     try:
         if os.name == 'nt':
             import msvcrt

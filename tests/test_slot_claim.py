@@ -62,6 +62,15 @@ def test_claim_is_exclusive_until_released():
     release_slot(again)
 
 
+def test_claim_degrades_without_a_writable_temp_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "missing"))
+    identity = make_identity("pytest-claim", 0)
+    first, second = claim_slot(identity), claim_slot(identity)
+    assert first is not None and second is not None
+    release_slot(first)
+    release_slot(second)
+
+
 def test_managers_never_share_a_booting_slot():
     # Two managers stand in for two processes started moments apart.
     backend = BootingBackend()
