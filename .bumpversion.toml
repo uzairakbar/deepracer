@@ -1,5 +1,5 @@
 [tool.bumpversion]
-current_version = "0.1.4"
+current_version = "0.1.5"
 allow_dirty = true
 commit = false
 tag = false
