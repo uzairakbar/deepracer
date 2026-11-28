@@ -32,22 +32,11 @@ is used. <br>See [Configuring Environments](../guide/configuring.md) for an exam
 | `LOWER_LANE_CHANGE_TIME` | float (s) | `3.0` | Minimum time between bot-car lane changes. |
 | `UPPER_LANE_CHANGE_TIME` | float (s) | `5.0` | Maximum time between bot-car lane changes. |
 | `LANE_CHANGE_DISTANCE` | float (m) | `1.0` | Distance over which a lane change completes. |
-| `MIN_DISTANCE_BETWEEN_OBSTACLES` | float (%) | `10.0` | Minimum distance between obstacle centers as %age of track length. See the note below. |
+| `MIN_DISTANCE_BETWEEN_OBSTACLES` | float (%) | `10.0` | Minimum distance between obstacle centers as %age of track length. |
 | `RESET_BEHIND_DIST` | float (m) | `1.5` | Minimum distance to obstacle(s) at spawn time. |
 | `RESET_AHEAD_DIST` | float (m) | `1.0` | Meters ahead for mercy reset teleport. |
 | `ENABLE_MERCY_RESET` | bool | `true` | Teleports car ahead of nearby object after repeated crashes. |
 | `MAX_RESETS_AFTER_CRASH` | int | `3` | Number of crashes to trigger "mercy reset" |
-
-!!! info "Obstacle spacing"
-    Obstacles start out evenly spread along the track and are then shifted at random, never closer
-    than `MIN_DISTANCE_BETWEEN_OBSTACLES` to their neighbours. Two things follow from that:
-
-    - **Randomization needs slack.** With $N$ obstacles, positions only vary when $N$ times the spacing is
-      comfortably below 100% of the track. Otherwise they stay evenly spread and only the lanes are random.
-    - **Keep it drivable.** Weaving between two obstacles in opposite lanes takes about 1.3 m between their
-      centers (0.5 m box + 0.3 m car + about 0.5 m to change lanes at full steering lock). The default
-      leaves 1.6 m or more on every packaged project track; if you lower the spacing or add many obstacles,
-      check that $\text{spacing} \times \text{track length}$ stays above that.
 
 !!! todo "Maintainer: undocumented keys"
     This list is not exhaustive, and the simulator may accept additional keys beyond those above (several undocumented in the
