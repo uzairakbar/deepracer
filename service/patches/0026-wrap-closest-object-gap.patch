@@ -1,0 +1,29 @@
+From f247b9d0dde273cb0f20a87187bd19336fc1579e Mon Sep 17 00:00:00 2001
+From: Uzair Akbar <uzairakbar025@gmail.com>
+Date: Fri, 27 Nov 2026 12:35:31 -0500
+Subject: [PATCH 26/29] wrap closest object gap
+
+---
+ bundle/markov/agent_ctrl/rollout_agent_ctrl.py | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/bundle/markov/agent_ctrl/rollout_agent_ctrl.py b/bundle/markov/agent_ctrl/rollout_agent_ctrl.py
+index 7e5fc94..996e7db 100644
+--- a/bundle/markov/agent_ctrl/rollout_agent_ctrl.py
++++ b/bundle/markov/agent_ctrl/rollout_agent_ctrl.py
+@@ -367,8 +367,10 @@ class RolloutCtrl(AgentCtrlInterface, ObserverInterface, AbstractTracker):
+                     continue
+                 object_point = Point([object_pose.position.x, object_pose.position.y])
+                 object_dist = self._track_data_.center_line.project(object_point)
+-                abs_object_gap = abs(object_dist - start_dist) % \
+-                                 self._track_data_.get_track_length()
++                # shorter way around the loop, so objects across the start line count
++                track_length = self._track_data_.get_track_length()
++                abs_object_gap = abs(object_dist - start_dist) % track_length
++                abs_object_gap = min(abs_object_gap, track_length - abs_object_gap)
+                 if abs_object_gap < closest_obj_gap:
+                     closest_obj_gap = abs_object_gap
+                     closest_object_dist = object_dist
+-- 
+2.52.0
+

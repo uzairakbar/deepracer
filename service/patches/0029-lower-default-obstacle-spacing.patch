@@ -1,0 +1,25 @@
+From 076e3cf10d3f4e8db3e905e1d7437a0c590dd736 Mon Sep 17 00:00:00 2001
+From: Uzair Akbar <uzairakbar025@gmail.com>
+Date: Fri, 27 Nov 2026 12:51:50 -0500
+Subject: [PATCH 29/29] lower default obstacle spacing
+
+---
+ docker/files/ml-code/entrypoint.sh | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/docker/files/ml-code/entrypoint.sh b/docker/files/ml-code/entrypoint.sh
+index bf6684e..e7d9170 100755
+--- a/docker/files/ml-code/entrypoint.sh
++++ b/docker/files/ml-code/entrypoint.sh
+@@ -192,7 +192,7 @@ echo "ALTERNATE_DRIVING_DIRECTION:          \"true\""
+ echo "REWARD_FILE_S3_KEY:                   \"${REWARD_FUNCTION_S3_KEY}\""
+ echo "MODEL_METADATA_FILE_S3_KEY:           \"${MODEL_METADATA_S3_KEY}\""
+ echo "NUMBER_OF_OBSTACLES:                  \"${NUMBER_OF_OBSTACLES}\""
+-echo "MIN_DISTANCE_BETWEEN_OBSTACLES:       \"16.0\""
++echo "MIN_DISTANCE_BETWEEN_OBSTACLES:       \"10.0\""
+ echo "IS_OBSTACLE_BOT_CAR:                  \"false\""
+ echo "RANDOMIZE_OBSTACLE_LOCATIONS:         \"true\""
+ echo "IS_LANE_CHANGE:                       \"false\""
+-- 
+2.52.0
+

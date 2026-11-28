@@ -1,0 +1,35 @@
+From c6720f96b01002b1c51379c07ec2d6002b1ce14b Mon Sep 17 00:00:00 2001
+From: Uzair Akbar <uzairakbar025@gmail.com>
+Date: Fri, 27 Nov 2026 12:35:31 -0500
+Subject: [PATCH 25/29] reset obstacles before racecar
+
+---
+ bundle/markov/environments/deepracer_racetrack_env.py | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/bundle/markov/environments/deepracer_racetrack_env.py b/bundle/markov/environments/deepracer_racetrack_env.py
+index f30df3c..663b14f 100644
+--- a/bundle/markov/environments/deepracer_racetrack_env.py
++++ b/bundle/markov/environments/deepracer_racetrack_env.py
+@@ -206,14 +206,16 @@ class DeepRacerRacetrackEnv(MultiAgentEnvironment):
+                 # observation(s).
+                 self.unpause_physics(Empty.Request())
+             
++            # Obstacles / bot cars first: the racecar picks its start lane from their
++            # poses, so it must see this episode's layout, not the previous one.
++            [agent.reset_agent() for agent in self.non_trainable_agents]
++
+             self.state = [agent.reset_agent() for agent in self.agent_list]
+             
+             if self.pause_physics and self.simapp_version >= SIMAPP_VERSION_4:
+                 # When reset_agent returns, we know all new observation(s) are retrieved.
+                 # We pause till next step to maintain step duration as much as consistent.
+                 self.pause_physics(Empty.Request())
+-            
+-            [agent.reset_agent() for agent in self.non_trainable_agents]
+ 
+             # Reset state, reward, done flag
+             self.reward = [0.0] * self.num_agents
+-- 
+2.52.0
+

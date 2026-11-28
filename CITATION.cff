@@ -10,8 +10,8 @@ authors:
 license: MIT
 repository-code: "https://github.com/uzairakbar/deepracer"
 url: "https://github.com/uzairakbar/deepracer"
-version: 0.1.4
-date-released: "2026-07-21"
+version: 0.1.5
+date-released: "2026-11-27"
 keywords:
   - deepracer
   - gymnasium

@@ -1,0 +1,43 @@
+From 23fa26b4bc8e2dcac8356368385ca4da39a86758 Mon Sep 17 00:00:00 2001
+From: Uzair Akbar <uzairakbar025@gmail.com>
+Date: Fri, 27 Nov 2026 12:35:30 -0500
+Subject: [PATCH 24/29] fix compounding obstacle spacing
+
+---
+ bundle/markov/agent_ctrl/obstacles_agent_ctrl.py | 11 ++++++-----
+ 1 file changed, 6 insertions(+), 5 deletions(-)
+
+diff --git a/bundle/markov/agent_ctrl/obstacles_agent_ctrl.py b/bundle/markov/agent_ctrl/obstacles_agent_ctrl.py
+index 9f89bc3..479cc65 100644
+--- a/bundle/markov/agent_ctrl/obstacles_agent_ctrl.py
++++ b/bundle/markov/agent_ctrl/obstacles_agent_ctrl.py
+@@ -99,10 +99,11 @@ class ObstaclesCtrl(AgentCtrlInterface):
+                 # Inner lane is 1, outer lane is -1. If True, use outer lane
+                 obstacle_lanes.append(lane_choices[int(object_location[1]) == -1])
+         else:
+-            ## converting percent to absolute
+-            self.min_obstacle_dist = (self.min_obstacle_dist / 100.0) * self.track_data.center_line.length
++            ## converting percent to absolute (local: this runs on every reset,
++            ## so writing it back to self would compound the conversion)
++            min_obstacle_dist = (self.min_obstacle_dist / 100.0) * self.track_data.center_line.length
+             # Start with equally spaced
+-            obstacle_start_dist = self.min_obstacle_dist
++            obstacle_start_dist = min_obstacle_dist
+             obstacle_end_dist = self.track_data.center_line.length - 1.0
+             obstacle_dists = np.linspace(obstacle_start_dist, obstacle_end_dist, self.num_obstacles)
+             # Perturb to achieve randomness
+@@ -111,9 +112,9 @@ class ObstaclesCtrl(AgentCtrlInterface):
+                 random.shuffle(i_obstacle)
+                 for i in i_obstacle:
+                     lo = obstacle_start_dist if (i == 0) \
+-                         else obstacle_dists[i-1] + self.min_obstacle_dist
++                         else obstacle_dists[i-1] + min_obstacle_dist
+                     hi = obstacle_end_dist if (i == self.num_obstacles-1) \
+-                         else obstacle_dists[i+1] - self.min_obstacle_dist
++                         else obstacle_dists[i+1] - min_obstacle_dist
+                     if lo < hi:
+                         obstacle_dists[i] = random.uniform(lo, hi)
+ 
+-- 
+2.52.0
+

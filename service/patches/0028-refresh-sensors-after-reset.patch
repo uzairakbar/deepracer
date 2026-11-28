@@ -1,0 +1,28 @@
+From b68d531bd821f822f7f385582c64175ae7fdc96d Mon Sep 17 00:00:00 2001
+From: Uzair Akbar <uzairakbar025@gmail.com>
+Date: Fri, 27 Nov 2026 12:51:50 -0500
+Subject: [PATCH 28/29] refresh sensors after reset
+
+---
+ bundle/markov/agents/agent.py | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/bundle/markov/agents/agent.py b/bundle/markov/agents/agent.py
+index b808f71..2661b6a 100644
+--- a/bundle/markov/agents/agent.py
++++ b/bundle/markov/agents/agent.py
+@@ -66,6 +66,11 @@ class Agent(object):
+             self._sensor_.reset()
+             sensor_state = self._sensor_.get_state()
+         self._ctrl_.reset_agent()
++        if self._sensor_ is not None:
++            # The frames buffered so far were captured before the car was moved to its
++            # start pose; drop them so the episode's first observation is from there.
++            self._sensor_.reset()
++            sensor_state = self._sensor_.get_state()
+         return sensor_state
+ 
+     def finish_episode(self):
+-- 
+2.52.0
+

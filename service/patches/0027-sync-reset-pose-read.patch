@@ -1,0 +1,58 @@
+From d4d768934dfeae5dd13fcf7b3c8678c83c7d1020 Mon Sep 17 00:00:00 2001
+From: Uzair Akbar <uzairakbar025@gmail.com>
+Date: Fri, 27 Nov 2026 12:48:24 -0500
+Subject: [PATCH 27/29] sync reset pose read
+
+---
+ bundle/markov/agent_ctrl/constants.py          |  5 +++++
+ bundle/markov/agent_ctrl/rollout_agent_ctrl.py | 18 +++++++++++++++++-
+ 2 files changed, 22 insertions(+), 1 deletion(-)
+
+diff --git a/bundle/markov/agent_ctrl/constants.py b/bundle/markov/agent_ctrl/constants.py
+index ec4d675..ee94b8a 100644
+--- a/bundle/markov/agent_ctrl/constants.py
++++ b/bundle/markov/agent_ctrl/constants.py
+@@ -46,6 +46,11 @@ MIN_ANGLE = -30.0
+ # Allowed closest object distance
+ CLOSEST_OBJ_GAP = 1.00
+ 
++# Reset: how long (wall-clock seconds) to wait for the simulator to report the
++# start pose it was just given, and how close (meters) counts as there.
++RESET_POSE_SYNC_TIMEOUT = 2.0
++RESET_POSE_SYNC_TOLERANCE = 0.05
++
+ # Reset behind object distance
+ DEFAULT_RESET_BEHIND_DIST = 1.00
+ 
+diff --git a/bundle/markov/agent_ctrl/rollout_agent_ctrl.py b/bundle/markov/agent_ctrl/rollout_agent_ctrl.py
+index 996e7db..d29c3d4 100644
+--- a/bundle/markov/agent_ctrl/rollout_agent_ctrl.py
++++ b/bundle/markov/agent_ctrl/rollout_agent_ctrl.py
+@@ -279,7 +279,23 @@ class RolloutCtrl(AgentCtrlInterface, ObserverInterface, AbstractTracker):
+         # To avoid such case, use blocking to actually update the model position in gazebo
+         # and GetModelstateTracker to reflect the latest agent position right away when start.
+         SetModelStateTracker.get_instance().set_model_state(start_model_state, blocking=True)
+-        result = GetModelStateTracker.get_instance().get_model_state(self._agent_name_, '', blocking=True)
++        # The simulator applies the new pose on its next update and serves reads from a
++        # per-update snapshot, so a read right after the write can still return the
++        # previous episode's pose. Physics is paused once the reset returns, which would
++        # freeze that stale pose in the tracker until after the first step. Wait for it.
++        wait_deadline = time.time() + const.RESET_POSE_SYNC_TIMEOUT
++        while True:
++            result = GetModelStateTracker.get_instance().get_model_state(self._agent_name_, '', blocking=True)
++            if result.pose is not None and \
++                    math.hypot(result.pose.position.x - start_model_state.pose.position.x,
++                               result.pose.position.y - start_model_state.pose.position.y) \
++                    < const.RESET_POSE_SYNC_TOLERANCE:
++                break
++            if time.time() > wait_deadline:
++                LOG.error("Reset pose not confirmed by the simulator within %s seconds",
++                          const.RESET_POSE_SYNC_TIMEOUT)
++                break
++            time.sleep(0.002)
+         # reset view cameras
+         self.camera_manager.reset(car_pose=start_model_state.pose,
+                                   namespace=self._agent_name_)
+-- 
+2.52.0
+

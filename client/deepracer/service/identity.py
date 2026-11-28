@@ -1,7 +1,10 @@
+import os
+import sys
 import json
 import socket
 import hashlib
 import getpass
+import tempfile
 from collections.abc import Collection
 from dataclasses import dataclass
 
@@ -61,7 +64,9 @@ def make_identity(user: str, env_id: int) -> Identity:
         env_id=env_id,
         name=f'deepracer-{user}-{env_id}',
         port=string_to_port(seed),
-        ros_domain_id=1 + (_sha_int(f'ROS_{seed}') % ROS_DOMAIN_SPAN),
+        # Hash the user only and offset by env_id: hashing the full seed lets two
+        # env_ids of one user land on the same domain, and their sims cross-talk.
+        ros_domain_id=1 + ((_sha_int(f'ROS_{user}') + env_id) % ROS_DOMAIN_SPAN),
         gz_partition=seed,
         display=f':{DISPLAY_BASE + env_id}',
         overlay=f'/tmp/deepracer_{seed}',
@@ -81,6 +86,42 @@ def port_is_free(port: int, host: str='127.0.0.1') -> bool:
             return True
         except OSError:
             return False
+
+
+def claim_slot(identity: Identity) -> int | None:
+    '''Take the cross-process claim on an identity's slot: a file descriptor to
+    hand to release_slot() later, or None if another process holds the slot.
+
+    The port probe only sees a simulator once it has bound its port, which is
+    many seconds after its launch began. Without a claim, a second process
+    starting in that window picks the same slot and tears the first one down.
+    The claim is an OS file lock, so it also vanishes with a killed process.
+    '''
+    path = os.path.join(tempfile.gettempdir(), f'deepracer_{identity.gz_partition}.lock')
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    except OSError:
+        # No writable temp dir: nothing to lock, so rely on the port probe alone.
+        return os.open(os.devnull, os.O_RDONLY)
+    try:
+        if sys.platform == 'win32':
+            import msvcrt
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        return None
+    return fd
+
+
+def release_slot(claim: int) -> None:
+    '''Give a claimed slot back (closing the descriptor drops the lock).'''
+    try:
+        os.close(claim)
+    except OSError:
+        pass
 
 
 def free_env_id(
